@@ -729,7 +729,7 @@ container_push_floating :: proc(
     }
     container.opts = opts
 
-    layout_push_floating(.Column, x + container.scroll_offset.x, y + container.scroll_offset.y, padding = padding, size = w)
+    layout_push_floating(.Column, x + container.scroll_offset.x, y + container.scroll_offset.y, padding = padding, size = container.w)
     append(&global_container_stack, container)
     end_clip()
     return container
@@ -803,6 +803,16 @@ pane_end :: proc(
     draw_rect(container.x,                                    container.y,                                    container.w,        border_thickness.t, border_color.t)
     draw_rect(container.x,                                    container.y + container.h - border_thickness.b, container.w,        border_thickness.b, border_color.b)
     draw_rect(container.x,                                    container.y,                                    container.w,        container.h,        bg_color)
+
+    // TODO: this works but it is easy to get defocused
+    // TODO: it would be nice to communicate the new size to children containers (may require extra option flags that we add automatically like fit parent size)
+    // handle resize if needed
+    if .Resizable_W in opts && global_mouse_left_down && is_region_hovered(container.x + container.w - 1, container.y, 3, container.h) {
+        container.w += global_mouse_motion.x
+    }
+    if .Resizable_H in opts && global_mouse_left_down && is_region_hovered(container.x, container.y + container.h - 1, container.w, 3) {
+        container.h += global_mouse_motion.y
+    }
 }
 
 // TODO: this could be resizable?
