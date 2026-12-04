@@ -599,7 +599,7 @@ get_layout_item_size :: proc() -> (size: Maybe(f32)) {
 compute_layout_item_width :: proc(w: f32) -> f32 {
     layout := get_layout()
     if layout.mode == .Column {
-        return w if layout.size == FIT_CONTENT_WIDTH else layout.size
+        return w if layout.size == FIT_CONTENT_WIDTH else layout.size - (layout.padding.l + layout.padding.r)
     }
     return get_layout_item_size().? or_else w
 }
@@ -607,7 +607,7 @@ compute_layout_item_width :: proc(w: f32) -> f32 {
 compute_layout_item_height :: proc(h: f32) -> f32 {
     layout := get_layout()
     if layout.mode == .Row {
-        return h if layout.size == FIT_CONTENT_HEIGHT else layout.size
+        return h if layout.size == FIT_CONTENT_HEIGHT else layout.size - (layout.padding.t + layout.padding.b)
     }
     return get_layout_item_size().? or_else h
 }
@@ -729,7 +729,7 @@ container_push_floating :: proc(
     }
     container.opts = opts
 
-    layout_push_floating(.Column, x + container.scroll_offset.x, y + container.scroll_offset.y, padding = padding)
+    layout_push_floating(.Column, x + container.scroll_offset.x, y + container.scroll_offset.y, padding = padding, size = w)
     append(&global_container_stack, container)
     end_clip()
     return container
@@ -757,6 +757,8 @@ container_pop_floating :: proc() -> ^Container {
 
 container_push :: proc(id: Id, w, h: f32, padding := Padding{}, opts := Container_Opts{}) -> ^Container {
     layout := get_layout()
+    w := w if w == FIT_CONTENT_WIDTH else compute_layout_item_width(w)
+    h := h if h == FIT_CONTENT_HEIGHT else compute_layout_item_height(h)
     return container_push_floating(id, layout.xoffset, layout.yoffset, w, h, 0, padding, opts)
 }
 
@@ -796,11 +798,11 @@ pane_end :: proc(
 
     scrollbars(id, container.x, container.y, container.w, container.h, container.content_w, container.content_h, &container.scroll_offset, global_hot_container_id == id)
 
-    draw_rect(container.x, container.y, border_thickness.l, container.h, border_color.l)
-    draw_rect(container.x, container.y, border_thickness.r, container.h, border_color.r)
-    draw_rect(container.x, container.y, container.w, border_thickness.t, border_color.t)
-    draw_rect(container.x, container.y, container.w, border_thickness.b, border_color.b)
-    draw_rect(container.x, container.y, container.w, container.h, bg_color)
+    draw_rect(container.x,                                    container.y,                                    border_thickness.l, container.h,        border_color.l)
+    draw_rect(container.x + container.w - border_thickness.r, container.y,                                    border_thickness.r, container.h,        border_color.r)
+    draw_rect(container.x,                                    container.y,                                    container.w,        border_thickness.t, border_color.t)
+    draw_rect(container.x,                                    container.y + container.h - border_thickness.b, container.w,        border_thickness.b, border_color.b)
+    draw_rect(container.x,                                    container.y,                                    container.w,        container.h,        bg_color)
 }
 
 // TODO: this could be resizable?
@@ -1044,7 +1046,7 @@ header :: proc(label: string, opened: ^bool, level := 0, w: Maybe(f32) = nil, lo
     height      := compute_layout_item_height(max(label_size.y, symbol_size.y) + style.padding.t + style.padding.b + 2*style.border_thickness)
     x, y, w, h  := layout.xoffset, layout.yoffset, width, height
 
-    layout_push(.Column);
+    layout_push(.Column, size = width, padding = style.padding);
 
     // update globals
     if is_component_clicked(id, x, y, w, h) {
